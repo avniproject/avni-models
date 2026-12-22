@@ -170,3 +170,98 @@ function createEncounter(date, name) {
     if (!_.isEmpty(name)) encounter.encounterType = EncounterType.create(name);
     return encounter;
 }
+
+describe('Individual consents and withdrawals', () => {
+    const Consent = require("../src/consent/Consent").default;
+    const ConsentWithdrawal = require("../src/consent/ConsentWithdrawal").default;
+    const SchemaNames = require("../src/SchemaNames").default;
+    const IndividualRelationship = require("../src/relationship/IndividualRelationship").default;
+
+    const aConsent = (uuid) => {
+        const consent = new Consent();
+        consent.uuid = uuid;
+        return consent;
+    };
+    const aWithdrawal = (uuid) => {
+        const withdrawal = new ConsentWithdrawal();
+        withdrawal.uuid = uuid;
+        return withdrawal;
+    };
+    const personWith = ({consents = [], withdrawals = []} = {}) => {
+        const person = Individual.createEmptyInstance();
+        person.consents = consents;
+        person.consentWithdrawals = withdrawals;
+        return person;
+    };
+    const serviceFor = (person) => ({findByKey: (key, value) => (value === person.uuid ? person : undefined)});
+    const childResource = (uuid, person, parentField = "individualUUID") => ({uuid, _links: {[parentField]: {href: person.uuid}}});
+
+    it('starts a new person with no consents and no withdrawals', () => {
+        const person = Individual.createEmptyInstance();
+        assert.deepEqual(person.consents, []);
+        assert.deepEqual(person.consentWithdrawals, []);
+    });
+
+    it('attaches a consent that arrives in a sync to its person', () => {
+        const person = personWith();
+        const attached = Individual.associateChild(aConsent("c1"), Consent, childResource("c1", person), serviceFor(person));
+        assert.deepEqual(_.map(attached.consents, "uuid"), ["c1"]);
+    });
+
+    it('attaches a withdrawal that arrives in a sync to its person', () => {
+        const person = personWith({consents: [aConsent("c1")]});
+        const attached = Individual.associateChild(aWithdrawal("w1"), ConsentWithdrawal, childResource("w1", person), serviceFor(person));
+        assert.deepEqual(_.map(attached.consentWithdrawals, "uuid"), ["w1"]);
+        assert.deepEqual(_.map(attached.consents, "uuid"), ["c1"]);
+    });
+
+    it('keeps the consents and withdrawals when another child of the person arrives', () => {
+        const person = personWith({consents: [aConsent("c1")], withdrawals: [aWithdrawal("w1")]});
+        const encounter = Encounter.createEmptyInstance();
+        const attached = Individual.associateChild(encounter, Encounter, childResource(encounter.uuid, person), serviceFor(person));
+        assert.deepEqual(_.map(attached.consents, "uuid"), ["c1"]);
+        assert.deepEqual(_.map(attached.consentWithdrawals, "uuid"), ["w1"]);
+    });
+
+    it('keeps the consents and withdrawals when a relationship of the person arrives', () => {
+        const person = personWith({consents: [aConsent("c1")], withdrawals: [aWithdrawal("w1")]});
+        const relationship = new IndividualRelationship();
+        relationship.uuid = "r1";
+        const attached = Individual.associateRelationship(relationship, IndividualRelationship, childResource("r1", person, "individualAUUID"), serviceFor(person));
+        assert.deepEqual(_.map(attached.consents, "uuid"), ["c1"]);
+        assert.deepEqual(_.map(attached.consentWithdrawals, "uuid"), ["w1"]);
+    });
+
+    it('merges consents and withdrawals of the same person from two sync pages', () => {
+        const first = personWith({consents: [aConsent("c1")], withdrawals: [aWithdrawal("w1")]});
+        const second = personWith({consents: [aConsent("c2")], withdrawals: [aWithdrawal("w2")]});
+        second.uuid = first.uuid;
+        assert.sameMembers(_.map(Individual.merge(SchemaNames.Consent)([first, second]).consents, "uuid"), ["c1", "c2"]);
+        assert.sameMembers(_.map(Individual.merge(SchemaNames.ConsentWithdrawal)([first, second]).consentWithdrawals, "uuid"), ["w1", "w2"]);
+    });
+
+    it('keeps the consents and withdrawals on a person copied for editing', () => {
+        const person = personWith({consents: [aConsent("c1")], withdrawals: [aWithdrawal("w1")]});
+        const copy = person.cloneForEdit();
+        assert.deepEqual(_.map(copy.consents, "uuid"), ["c1"]);
+        assert.deepEqual(_.map(copy.consentWithdrawals, "uuid"), ["w1"]);
+    });
+
+    it('keeps a consent or a withdrawal added twice only once', () => {
+        const person = personWith();
+        person.addConsent(aConsent("c1"));
+        person.addConsent(aConsent("c1"));
+        person.addConsentWithdrawal(aWithdrawal("w1"));
+        person.addConsentWithdrawal(aWithdrawal("w1"));
+        assert.deepEqual(_.map(person.consents, "uuid"), ["c1"]);
+        assert.deepEqual(_.map(person.consentWithdrawals, "uuid"), ["w1"]);
+    });
+
+    it('starts a person restored from a registration draft with no consents and no withdrawals', () => {
+        const DraftSubject = require("../src/draft/DraftSubject").default;
+        const person = Individual.createEmptyInstance();
+        const restored = DraftSubject.create(person).constructIndividual();
+        assert.deepEqual(restored.consents, []);
+        assert.deepEqual(restored.consentWithdrawals, []);
+    });
+});

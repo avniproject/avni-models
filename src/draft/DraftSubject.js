@@ -182,6 +182,8 @@ class DraftSubject extends BaseEntity {
     individual.relationships = [];
     individual.groupSubjects = [];
     individual.approvalStatuses = [];
+    individual.consents = [];
+    individual.consentWithdrawals = [];
     return individual;
   }
 }

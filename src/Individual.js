@@ -19,6 +19,8 @@ import Observation from "./Observation";
 import GroupSubject from "./GroupSubject";
 import EntityApprovalStatus from "./EntityApprovalStatus";
 import Comment from "./Comment";
+import Consent from "./consent/Consent";
+import ConsentWithdrawal from "./consent/ConsentWithdrawal";
 import SchemaNames from "./SchemaNames";
 import ah from "./framework/ArrayHelper";
 import MergeUtil from "./utility/MergeUtil";
@@ -30,7 +32,9 @@ const mergeMap = new Map([
     [SchemaNames.Encounter, "encounters"],
     [SchemaNames.IndividualRelationship, "relationships"],
     [SchemaNames.EntityApprovalStatus, "approvalStatuses"],
-    [SchemaNames.Comment, "comments"]
+    [SchemaNames.Comment, "comments"],
+    [SchemaNames.Consent, "consents"],
+    [SchemaNames.ConsentWithdrawal, "consentWithdrawals"]
 ]);
 
 const ADDRESS_LEVEL_DUMMY_UUID = 'f71b2f45-2c11-427f-aa99-be6161a6b413';
@@ -64,6 +68,8 @@ class Individual extends BaseEntity {
             groups: {type: "list", objectType: "GroupSubject"},
             approvalStatuses: {type: "list", objectType: "EntityApprovalStatus"},
             latestEntityApprovalStatus: { type: 'object', objectType: 'EntityApprovalStatus', optional: true }, //Reporting purposes
+            consents: {type: "list", objectType: "Consent"},
+            consentWithdrawals: {type: "list", objectType: "ConsentWithdrawal"},
             ...AuditFields
         }
     };
@@ -228,6 +234,22 @@ class Individual extends BaseEntity {
         this.that.comments = this.fromEntityList(x);
     }
 
+    get consents() {
+        return this.toEntityList("consents", Consent);
+    }
+
+    set consents(x) {
+        this.that.consents = this.fromEntityList(x);
+    }
+
+    get consentWithdrawals() {
+        return this.toEntityList("consentWithdrawals", ConsentWithdrawal);
+    }
+
+    set consentWithdrawals(x) {
+        this.that.consentWithdrawals = this.fromEntityList(x);
+    }
+
     get groups() {
         return this.toEntityList("groups", GroupSubject);
     }
@@ -313,6 +335,8 @@ class Individual extends BaseEntity {
         individual.lowestAddressLevel = this.getPlaceholderAddressLevel();
         individual.voided = false;
         individual.comments = [];
+        individual.consents = [];
+        individual.consentWithdrawals = [];
         return individual;
     }
 
@@ -482,7 +506,7 @@ class Individual extends BaseEntity {
         individual = General.pick(
             individual,
             ["uuid"],
-            ["enrolments", "encounters", "relationships", "groupSubjects", "comments", "groups"]
+            ["enrolments", "encounters", "relationships", "groupSubjects", "comments", "groups", "consents", "consentWithdrawals"]
         );
         BaseEntity.addNewChild(child, individual.relationships);
         return individual;
@@ -490,7 +514,7 @@ class Individual extends BaseEntity {
 
     static associateGroupSubject(child, childEntityClass, childResource, entityService) {
         const getParentByUUID = (parentUUIDField) => BaseEntity.getParentEntity(entityService, childEntityClass, childResource, parentUUIDField, Individual.schema.name);
-        const copyFieldsForSubject = (subject) => General.pick(subject, ["uuid", "subjectType"], ["enrolments", "encounters", "relationships", "groupSubjects", "comments", "groups"]);
+        const copyFieldsForSubject = (subject) => General.pick(subject, ["uuid", "subjectType"], ["enrolments", "encounters", "relationships", "groupSubjects", "comments", "groups", "consents", "consentWithdrawals"]);
         var groupSubject = getParentByUUID("groupSubjectUUID");
         groupSubject = copyFieldsForSubject(groupSubject);
         BaseEntity.addNewChild(child, groupSubject.groupSubjects);
@@ -540,12 +564,14 @@ class Individual extends BaseEntity {
         realmIndividual = General.pick(
             realmIndividual,
             ["uuid", "latestEntityApprovalStatus"],
-            ["enrolments", "encounters", "relationships", "groupSubjects", "comments", "groups", "approvalStatuses"]
+            ["enrolments", "encounters", "relationships", "groupSubjects", "comments", "groups", "approvalStatuses", "consents", "consentWithdrawals"]
         );
 
         if (childEntityClass === ProgramEnrolment) BaseEntity.addNewChild(child, realmIndividual.enrolments);
         else if (childEntityClass === Encounter) BaseEntity.addNewChild(child, realmIndividual.encounters);
         else if (childEntityClass === Comment) BaseEntity.addNewChild(child, realmIndividual.comments);
+        else if (childEntityClass === Consent) BaseEntity.addNewChild(child, realmIndividual.consents);
+        else if (childEntityClass === ConsentWithdrawal) BaseEntity.addNewChild(child, realmIndividual.consentWithdrawals);
         else if (childEntityClass === EntityApprovalStatus) {
             BaseEntity.addNewChild(child, realmIndividual.approvalStatuses);
             realmIndividual.latestEntityApprovalStatus = _.maxBy(realmIndividual.approvalStatuses, 'statusDateTime');
@@ -817,6 +843,8 @@ class Individual extends BaseEntity {
         individual.enrolments = this.enrolments;
         individual.comments = this.comments;
         individual.approvalStatuses = this.approvalStatuses;
+        individual.consents = this.consents;
+        individual.consentWithdrawals = this.consentWithdrawals;
         return individual;
     }
 
@@ -852,6 +880,22 @@ class Individual extends BaseEntity {
     addEnrolment(programEnrolment) {
         if (!_.some(this.enrolments, (x) => x.uuid === programEnrolment.uuid)) {
             this.enrolments.push(programEnrolment);
+        }
+    }
+
+    // The phone calls these on every local save: the older on-device database fills a person's lists only when a
+    // record is added to them by hand.
+    addConsent(consent) {
+        if (!_.some(this.consents, (x) => x.uuid === consent.uuid)) {
+            this.consents = _.isEmpty(this.consents) ? [] : this.consents;
+            this.consents.push(consent);
+        }
+    }
+
+    addConsentWithdrawal(withdrawal) {
+        if (!_.some(this.consentWithdrawals, (x) => x.uuid === withdrawal.uuid)) {
+            this.consentWithdrawals = _.isEmpty(this.consentWithdrawals) ? [] : this.consentWithdrawals;
+            this.consentWithdrawals.push(withdrawal);
         }
     }
 
