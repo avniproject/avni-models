@@ -31,7 +31,7 @@ class Consent extends BaseEntity {
             reviewFlagged: {type: "bool", optional: true},
             fieldWorkerConfirmed: {type: "bool", optional: true},
             observations: {type: "list", objectType: "Observation"},
-            savedDateTime: "date",
+            savedDateTime: {type: "date", optional: true},
             source: {type: "string", optional: true},
             voided: {type: "bool", default: false},
             ...AuditFields
@@ -222,7 +222,7 @@ class Consent extends BaseEntity {
         const resource = _.pick(this, ["uuid", "publishedNoticeUuid", "noticeLanguage", "signer", "guardianName", "guardianRelationship", "guardianPhone", "guardianIdentifiedBy", "guardianIdentifiedByNote", "guardianshipBasis", "reviewFlagged", "fieldWorkerConfirmed", "source", "voided"]);
         resource.individualUUID = this.individual.uuid;
         resource.consentDate = moment(this.consentDate).format("YYYY-MM-DD");
-        resource.savedDateTime = moment(this.savedDateTime).format();
+        resource.savedDateTime = _.isNil(this.savedDateTime) ? null : moment(this.savedDateTime).format();
         resource.observations = _.map(this.observations, "toResource");
         return resource;
     }
@@ -230,10 +230,12 @@ class Consent extends BaseEntity {
     static fromResource(resource, entityService) {
         const record = General.assignFields(resource, new Consent(),
             ["uuid", "noticeLanguage", "signer", "guardianName", "guardianRelationship", "guardianPhone", "guardianIdentifiedBy", "guardianIdentifiedByNote", "guardianshipBasis", "reviewFlagged", "fieldWorkerConfirmed", "source"],
-            ["consentDate", "savedDateTime"],
+            ["savedDateTime"],
             ["observations"],
             entityService);
         record.publishedNoticeUuid = _.isNil(resource.publishedNoticeUuid) ? ResourceUtil.getUUIDFor(resource, "publishedNoticeUuid") : resource.publishedNoticeUuid;
+        // A date with no time: read as that calendar day on the phone, so it does not move a day west of UTC.
+        record.consentDate = _.isNil(resource.consentDate) ? null : moment(resource.consentDate, "YYYY-MM-DD").toDate();
         // A non-optional bool: an undefined write would stop the sync.
         record.voided = resource.voided === true;
         record.individual = entityService.findByKey(

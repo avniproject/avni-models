@@ -32,7 +32,8 @@ const timeline = (consents, withdrawals) => {
     );
     return _.sortBy(records, [
         ({entered}) => moment(entered).startOf("day").valueOf(),
-        ({record}) => moment(record.savedDateTime).valueOf()
+        // A record the server sent with no save time loses a same-day tie.
+        ({record}) => (_.isNil(record.savedDateTime) ? -Infinity : moment(record.savedDateTime).valueOf())
     ]);
 };
 
@@ -74,6 +75,7 @@ class ConsentStatus {
         const draftNotice = _.find(notices, (notice) => notice.uuid === draftNoticeUuid);
         if (_.isNil(draftNotice)) return true;
         return _.some(notices, (notice) =>
+            !notice.voided &&
             notice.subjectTypeUuid === draftNotice.subjectTypeUuid &&
             notice.versionOrder > draftNotice.versionOrder &&
             notice.reconsentRequired === true);

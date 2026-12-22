@@ -12,10 +12,10 @@ class PublishedConsentNotice extends BaseEntity {
         primaryKey: "uuid",
         properties: {
             uuid: "string",
-            subjectTypeUuid: "string",
+            subjectTypeUuid: {type: "string", optional: true},
             versionLabel: {type: "string", optional: true},
-            versionOrder: "int",
-            status: "string",
+            versionOrder: {type: "int", optional: true},
+            status: {type: "string", optional: true},
             reconsentRequired: {type: "bool", default: false},
             publishedDateTime: {type: "date", optional: true},
             documents: {type: "string", optional: true},
@@ -118,7 +118,7 @@ class PublishedConsentNotice extends BaseEntity {
         const notice = General.assignFields(resource, new PublishedConsentNotice(),
             ["uuid", "versionLabel", "versionOrder", "status"],
             ["publishedDateTime"]);
-        notice.subjectTypeUuid = ResourceUtil.getUUIDFor(resource, "subjectTypeUUID");
+        notice.subjectTypeUuid = ResourceUtil.getUUIDFor(resource, "subjectTypeUUID") || resource.subjectTypeUUID || resource.subjectTypeUuid;
         notice.reconsentRequired = resource.reconsentRequired === true;
         notice.voided = resource.voided === true;
         notice.documents = _.isNil(resource.documents) || _.isString(resource.documents) ? resource.documents : JSON.stringify(resource.documents);

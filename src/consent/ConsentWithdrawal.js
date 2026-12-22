@@ -26,7 +26,7 @@ class ConsentWithdrawal extends BaseEntity {
             method: {type: "string", optional: true},
             reason: {type: "string", optional: true},
             observations: {type: "list", objectType: "Observation"},
-            savedDateTime: "date",
+            savedDateTime: {type: "date", optional: true},
             source: {type: "string", optional: true},
             voided: {type: "bool", default: false},
             ...AuditFields
@@ -177,7 +177,7 @@ class ConsentWithdrawal extends BaseEntity {
         const resource = _.pick(this, ["uuid", "consentUuid", "publishedNoticeUuid", "noticeLanguage", "requestedBy", "method", "reason", "source", "voided"]);
         resource.individualUUID = this.individual.uuid;
         resource.withdrawalDate = moment(this.withdrawalDate).format("YYYY-MM-DD");
-        resource.savedDateTime = moment(this.savedDateTime).format();
+        resource.savedDateTime = _.isNil(this.savedDateTime) ? null : moment(this.savedDateTime).format();
         resource.observations = _.map(this.observations, "toResource");
         return resource;
     }
@@ -185,11 +185,13 @@ class ConsentWithdrawal extends BaseEntity {
     static fromResource(resource, entityService) {
         const record = General.assignFields(resource, new ConsentWithdrawal(),
             ["uuid", "noticeLanguage", "requestedBy", "method", "reason", "source"],
-            ["withdrawalDate", "savedDateTime"],
+            ["savedDateTime"],
             ["observations"],
             entityService);
         record.consentUuid = _.isNil(resource.consentUuid) ? ResourceUtil.getUUIDFor(resource, "consentUuid") : resource.consentUuid;
         record.publishedNoticeUuid = _.isNil(resource.publishedNoticeUuid) ? ResourceUtil.getUUIDFor(resource, "publishedNoticeUuid") : resource.publishedNoticeUuid;
+        // A date with no time: read as that calendar day on the phone, so it does not move a day west of UTC.
+        record.withdrawalDate = _.isNil(resource.withdrawalDate) ? null : moment(resource.withdrawalDate, "YYYY-MM-DD").toDate();
         // A non-optional bool: an undefined write would stop the sync.
         record.voided = resource.voided === true;
         record.individual = entityService.findByKey(
