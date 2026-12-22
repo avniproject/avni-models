@@ -1,3 +1,6 @@
+import _ from "lodash";
+import moment from "moment";
+
 // The date the DPDP Act's consent duties start to apply. Every consent rule reads it from here.
 export const DPDP_START_DATE = '2027-05-13';
 
@@ -10,9 +13,71 @@ const statuses = {
     Withdrawn: "Withdrawn",
 };
 
+const CAPTURE_ALLOWED = [statuses.Outdated, statuses.RegisteredBeforeConsent, statuses.Missing, statuses.Withdrawn];
+
+const settingsOf = (subjectType) => {
+    try {
+        return (subjectType && subjectType.getSettings()) || {};
+    } catch (e) {
+        return {};
+    }
+};
+
+// Every non-voided consent and withdrawal, oldest first. Records are ordered by the date the field worker entered
+// (consentDate or withdrawalDate, by day), then by when each was saved, so the later save decides a tie.
+const timeline = (consents, withdrawals) => {
+    const records = _.concat(
+        _.reject(consents, "voided").map((record) => ({record, isWithdrawal: false, entered: record.consentDate})),
+        _.reject(withdrawals, "voided").map((record) => ({record, isWithdrawal: true, entered: record.withdrawalDate}))
+    );
+    return _.sortBy(records, [
+        ({entered}) => moment(entered).startOf("day").valueOf(),
+        ({record}) => moment(record.savedDateTime).valueOf()
+    ]);
+};
+
 class ConsentStatus {
     static DPDP_START_DATE = DPDP_START_DATE;
     static statuses = statuses;
+
+    // Worked out each time it is shown, never stored.
+    static of({subjectType, liveNotice, consents = [], withdrawals = [], registrationDate}) {
+        const settings = settingsOf(subjectType);
+        if (settings.consentRequired !== true) return {status: statuses.NotApplicable, current: null};
+
+        const latest = _.last(timeline(consents, withdrawals));
+        if (latest && latest.isWithdrawal) return {status: statuses.Withdrawn, current: latest.record};
+        if (latest) {
+            const consent = latest.record;
+            const outdated = !_.isNil(liveNotice) && liveNotice.reconsentRequired === true && consent.publishedNoticeUuid !== liveNotice.uuid;
+            return {status: outdated ? statuses.Outdated : statuses.Given, current: consent};
+        }
+
+        // Compared by day: a person registered on the day consent was switched on should have given it.
+        const switchedOn = settings.consentSwitchedOnDateTime;
+        const registeredBefore = !_.isNil(switchedOn) && moment(registrationDate).isBefore(moment(switchedOn), "day");
+        return {status: registeredBefore ? statuses.RegisteredBeforeConsent : statuses.Missing, current: null};
+    }
+
+    static canWithdraw({consents = [], withdrawals = [], registrationDate}) {
+        const latest = _.last(timeline(consents, withdrawals));
+        if (latest) return !latest.isWithdrawal;
+        return moment(registrationDate).isBefore(moment(DPDP_START_DATE, "YYYY-MM-DD"), "day");
+    }
+
+    static canCaptureConsent(status) {
+        return _.includes(CAPTURE_ALLOWED, status);
+    }
+
+    // A draft whose notice cannot be found asks for consent again.
+    static draftNeedsReconsent(draftNoticeUuid, notices = []) {
+        const draftNotice = _.find(notices, (notice) => notice.uuid === draftNoticeUuid);
+        if (_.isNil(draftNotice)) return true;
+        return _.some(notices, (notice) =>
+            notice.subjectTypeUuid === draftNotice.subjectTypeUuid &&
+            notice.versionOrder > draftNotice.versionOrder &&
+            notice.reconsentRequired === true);
+    }
 }
 
 export default ConsentStatus;
