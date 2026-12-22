@@ -15,6 +15,8 @@ observationHolders.set(SchemaNames.Family, ["observations"]);
 observationHolders.set(SchemaNames.ProgramEncounter, ["observations", "cancelObservations"]);
 observationHolders.set(SchemaNames.ProgramEnrolment, ["observations", "programExitObservations"]);
 observationHolders.set(SchemaNames.Task, ["metadata", "observations"]);
+observationHolders.set(SchemaNames.Consent, ["observations"]);
+observationHolders.set(SchemaNames.ConsentWithdrawal, ["observations"]);
 observationHolders.set(SchemaNames.Family, ["observations"]);
 
 const pointHolders = new Map();

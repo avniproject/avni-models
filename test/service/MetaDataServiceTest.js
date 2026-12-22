@@ -7,6 +7,15 @@ import SubjectTypeFactory from "../ref/SubjectTypeFactory";
 import Form from "../../src/application/Form";
 
 describe("MetaDataService", () => {
+    // The phone's media cleanup asks this list which records hold photos; a consent's evidence photo must never look
+    // like an orphan before it uploads.
+    it('should list the observations of consents and withdrawals as photo holders', () => {
+        const fields = [];
+        MetaDataService.forEachObservationField((field, schemaName) => fields.push(`${schemaName}.${field}`));
+        assert.include(fields, "Consent.observations");
+        assert.include(fields, "ConsentWithdrawal.observations");
+    });
+
     it('should get encounter types for programs', () => {
         const encounterTypes = [EncounterTypeFactory.create({uuid: "ET1"}), EncounterTypeFactory.create({uuid: "ET2"}), EncounterTypeFactory.create({uuid: "ET3"})];
         const programs = [ProgramFactory.create({uuid: "P1"}), ProgramFactory.create({uuid: "P2"})];
