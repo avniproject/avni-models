@@ -139,6 +139,7 @@ class Privilege extends BaseEntity {
     ManageCalendars: "ManageCalendars",
     EditApproval: "EditApproval",
     EditRejection: "EditRejection",
+    EditConsentNotice: "EditConsentNotice",
   }
 
   static privilegeEntityType = {

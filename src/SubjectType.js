@@ -228,7 +228,9 @@ class SubjectType extends ReferenceEntity {
     static settingKeys = {
         displayRegistrationDetails: 'displayRegistrationDetails',
         displayPlannedEncounters: 'displayPlannedEncounters',
-        removalReasonConceptUuid: 'removalReasonConceptUuid'
+        removalReasonConceptUuid: 'removalReasonConceptUuid',
+        consentRequired: 'consentRequired',
+        consentSwitchedOnDateTime: 'consentSwitchedOnDateTime'
     };
 
   static create(name, group = false, household = false, type) {

@@ -425,6 +425,8 @@ class Form extends BaseEntity {
         Rejection: "Rejection",
         SubjectEnrolmentEligibility: "SubjectEnrolmentEligibility",
         Task: "Task",
+        Consent: "Consent",
+        ConsentWithdrawal: "ConsentWithdrawal",
     };
 }
 
