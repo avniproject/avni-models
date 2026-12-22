@@ -100,6 +100,9 @@ import CalendarDateMarker from "./CalendarDateMarker";
 import AttendanceType from "./AttendanceType";
 import Session from "./Session";
 import AttendanceRecord from "./AttendanceRecord";
+import PublishedConsentNotice from "./consent/PublishedConsentNotice";
+import Consent from "./consent/Consent";
+import ConsentWithdrawal from "./consent/ConsentWithdrawal";
 
 const entities = [
     ReportCardResult,
@@ -198,7 +201,10 @@ const entities = [
     CalendarDateMarker,
     AttendanceType,
     Session,
-    AttendanceRecord
+    AttendanceRecord,
+    PublishedConsentNotice,
+    Consent,
+    ConsentWithdrawal
 ];
 
 function migrateObjectTypeFieldToEmbedded(newDB, oldDB, schemaName, field, creatorFn) {
@@ -278,7 +284,7 @@ function createRealmConfig() {
             return doCompact;
         },
         //order is important, should be arranged according to the dependency
-        schemaVersion: 222,
+        schemaVersion: 223,
         onMigration: function (oldDB, newDB) {
             console.log("[AvniModels.Schema]", `Running migration with old schema version: ${oldDB.schemaVersion} and new schema version: ${newDB.schemaVersion}`);
             if (oldDB.schemaVersion === VersionWithEmbeddedMigrationProblem)

@@ -142,6 +142,10 @@ import AttendanceType from "./AttendanceType";
 import Session from "./Session";
 import AttendanceRecord from "./AttendanceRecord";
 import Calendars from "./location/Calendars";
+import PublishedConsentNotice from "./consent/PublishedConsentNotice";
+import Consent from "./consent/Consent";
+import ConsentWithdrawal from "./consent/ConsentWithdrawal";
+import ConsentStatus from "./consent/ConsentStatus";
 
 export {
     AbstractEncounter,
@@ -292,5 +296,9 @@ export {
     AttendanceType,
     Session,
     AttendanceRecord,
-    Calendars
+    Calendars,
+    PublishedConsentNotice,
+    Consent,
+    ConsentWithdrawal,
+    ConsentStatus
 };

@@ -75,6 +75,9 @@ import CalendarDateMarker from "./CalendarDateMarker";
 import AttendanceType from "./AttendanceType";
 import Session from "./Session";
 import AttendanceRecord from "./AttendanceRecord";
+import PublishedConsentNotice from "./consent/PublishedConsentNotice";
+import Consent from "./consent/Consent";
+import ConsentWithdrawal from "./consent/ConsentWithdrawal";
 
 const refData = (clazz, {
     res,
@@ -438,6 +441,22 @@ const comment = txData(Comment, {
     privilegeEntity: Privilege.privilegeEntityType.subject,
     privilegeName: Privilege.privilegeName.viewSubject,
 });
+// Consents and withdrawals belong to the person, like enrolments, and are checked for access the way a person is.
+const consent = txData(Consent, {
+    parent: individual,
+    syncWeight: 1,
+    privilegeParam: "subjectTypeUuid",
+    privilegeEntity: Privilege.privilegeEntityType.subject,
+    privilegeName: Privilege.privilegeName.viewSubject,
+});
+const consentWithdrawal = txData(ConsentWithdrawal, {
+    parent: individual,
+    syncWeight: 1,
+    privilegeParam: "subjectTypeUuid",
+    privilegeEntity: Privilege.privilegeEntityType.subject,
+    privilegeName: Privilege.privilegeName.viewSubject,
+});
+const publishedConsentNotice = refData(PublishedConsentNotice, {syncWeight: 1});
 const commentThread = txData(CommentThread, {
     syncWeight: 1,
     privilegeParam: "subjectTypeUuid",
@@ -536,6 +555,7 @@ class EntityMetaData {
             calendarDateMarker,
             calendar,
             attendanceType,
+            publishedConsentNotice,
             subjectType,
             conceptAnswer,
             concept,
@@ -569,6 +589,8 @@ class EntityMetaData {
             encounter,
             identifierAssignment,
             programEncounter,
+            consentWithdrawal,
+            consent,
             programEnrolment,
             individual,
             extension,
