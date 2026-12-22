@@ -50,6 +50,9 @@ class SchemaNames {
   static AttendanceType = "AttendanceType";
   static Session = "Session";
   static AttendanceRecord = "AttendanceRecord";
+  static PublishedConsentNotice = "PublishedConsentNotice";
+  static Consent = "Consent";
+  static ConsentWithdrawal = "ConsentWithdrawal";
 }
 
 export default SchemaNames;
