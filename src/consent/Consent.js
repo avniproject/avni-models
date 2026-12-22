@@ -31,7 +31,7 @@ class Consent extends BaseEntity {
             reviewFlagged: {type: "bool", optional: true},
             fieldWorkerConfirmed: {type: "bool", optional: true},
             observations: {type: "list", objectType: "Observation"},
-            savedDateTime: {type: "date", optional: true},
+            savedDateTime: "date",
             source: {type: "string", optional: true},
             voided: {type: "bool", default: false},
             ...AuditFields

@@ -14,12 +14,12 @@ const entityService = {findByKey: (key, value) => (value === person.uuid ? perso
 const links = {_links: {individualUUID: {href: person.uuid}}};
 const S = ConsentStatus.statuses;
 
-describe("Consent records the server sends without every field", () => {
-    it("stores a consent and a withdrawal with no save time", () => {
-        assert.deepEqual(Consent.schema.properties.savedDateTime, {type: "date", optional: true});
-        assert.deepEqual(ConsentWithdrawal.schema.properties.savedDateTime, {type: "date", optional: true});
-        const consent = Consent.fromResource({uuid: "c1", consentDate: "2026-12-01", ...links}, entityService);
-        assert.isNull(consent.savedDateTime);
+describe("Consent records from the server", () => {
+    // Every consent and withdrawal carries the phone's save time: it orders two same-day records from different
+    // phones, which the server's own times cannot. The server refuses a record without it (avni-server#1146).
+    it("requires a save time on a consent and a withdrawal", () => {
+        assert.equal(Consent.schema.properties.savedDateTime, "date");
+        assert.equal(ConsentWithdrawal.schema.properties.savedDateTime, "date");
     });
 
     it("lets a record with a save time win a same-day tie against one without", () => {

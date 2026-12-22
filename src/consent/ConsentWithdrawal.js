@@ -26,7 +26,7 @@ class ConsentWithdrawal extends BaseEntity {
             method: {type: "string", optional: true},
             reason: {type: "string", optional: true},
             observations: {type: "list", objectType: "Observation"},
-            savedDateTime: {type: "date", optional: true},
+            savedDateTime: "date",
             source: {type: "string", optional: true},
             voided: {type: "bool", default: false},
             ...AuditFields
