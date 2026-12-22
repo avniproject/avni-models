@@ -27,7 +27,10 @@ class DraftSubject extends BaseEntity {
       observations: {type: "list", objectType: "Observation"},
       registrationLocation: { type: 'object', objectType: 'Point', optional: true },
       updatedOn: "date",
-      totalMembers: {type: "string", optional: true}
+      totalMembers: {type: "string", optional: true},
+      // JSON of the consent taken so far: notice and language shown, signer and guardian details, consent date and
+      // the evidence answers. Read back with getConsentDraft().
+      consentDraft: {type: "string", optional: true}
     },
   };
 
@@ -139,7 +142,19 @@ class DraftSubject extends BaseEntity {
     this.that.totalMembers = x;
   }
 
-  static create(subject, totalMembers) {
+  get consentDraft() {
+    return this.that.consentDraft;
+  }
+
+  set consentDraft(x) {
+    this.that.consentDraft = x;
+  }
+
+  getConsentDraft() {
+    return _.isEmpty(this.consentDraft) ? null : JSON.parse(this.consentDraft);
+  }
+
+  static create(subject, totalMembers, consentDraft) {
     const draftSubject = new DraftSubject();
     draftSubject.uuid = subject.uuid;
     draftSubject.subjectType = subject.subjectType;
@@ -154,6 +169,7 @@ class DraftSubject extends BaseEntity {
     draftSubject.observations = ObservationsHolder.clone(subject.observations);
     draftSubject.registrationLocation = subject.registrationLocation;
     draftSubject.totalMembers = _.isEmpty(totalMembers) ? null : totalMembers;
+    draftSubject.consentDraft = _.isNil(consentDraft) ? null : JSON.stringify(consentDraft);
     draftSubject.updatedOn = new Date();
     return draftSubject;
   }
