@@ -4,6 +4,8 @@ import moment from "moment";
 import Individual from "../src/Individual";
 import ProgramEnrolment from "../src/ProgramEnrolment";
 import _ from "lodash";
+import Gender from "../src/Gender";
+import SubjectType from "../src/SubjectType";
 import EncounterType from "../src/EncounterType";
 import Concept from "../src/Concept";
 import Observation from "../src/Observation";
@@ -22,6 +24,16 @@ describe('IndividualTest', () => {
         const individual = new Individual();
         individual.dateOfBirth = '1981-01-01';
         assert.include(individual.getAge().toString(), "years");
+    });
+
+    it('userProfileSubtext1 is empty for a person without a gender', () => {
+        const individual = Individual.createEmptyInstance();
+        individual.subjectType = SubjectType.create("Person", false, false, SubjectType.types.Person);
+        const i18n = {t: (key) => key};
+        individual.gender = null;
+        assert.equal(individual.userProfileSubtext1(i18n), "");
+        individual.gender = Gender.create("Female");
+        assert.equal(individual.userProfileSubtext1(i18n), "Female");
     });
 
     it('staticallyEligiblePrograms', () => {

@@ -990,7 +990,7 @@ class Individual extends BaseEntity {
     }
 
     userProfileSubtext1(i18n) {
-        return this.isPerson() ? i18n.t(this.gender.name) : "";
+        return this.isPerson() && !_.isNil(this.gender) ? i18n.t(this.gender.name) : "";
     }
 
     userProfileSubtext2(i18n) {
