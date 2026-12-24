@@ -279,7 +279,7 @@ function createRealmConfig() {
         },
         //order is important, should be arranged according to the dependency
         // 223 is taken by the 19.0 line, which adds the consent records.
-        schemaVersion: 224,
+        schemaVersion: 225,
         onMigration: function (oldDB, newDB) {
             console.log("[AvniModels.Schema]", `Running migration with old schema version: ${oldDB.schemaVersion} and new schema version: ${newDB.schemaVersion}`);
             if (oldDB.schemaVersion === VersionWithEmbeddedMigrationProblem)
@@ -1171,6 +1171,18 @@ function createRealmConfig() {
                 // the same reset in its own migration.
                 _.forEach(newDB.objects(EntitySyncStatus.schema.name), (ess) => {
                     if (ess.entityName === 'ReportCard') {
+                        ess.loadedSince = EntitySyncStatus.REALLY_OLD_DATE;
+                    }
+                });
+            }
+            if (oldDB.schemaVersion < 225) {
+                // The server could end a pull of comment threads early, and a comment whose thread was missed was saved
+                // without its thread (avni-client#2297). The marker had moved on, so the phone would not ask for them
+                // again. Moving it back once makes the next sync fetch all threads and then all comments, which also
+                // fills in the missing links. The server fix has to be live before the app with this version is released.
+                // The phone's SQLite database needs the same reset in its own migration.
+                _.forEach(newDB.objects(EntitySyncStatus.schema.name), (ess) => {
+                    if (ess.entityName === 'CommentThread' || ess.entityName === 'Comment') {
                         ess.loadedSince = EntitySyncStatus.REALLY_OLD_DATE;
                     }
                 });
