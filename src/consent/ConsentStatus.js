@@ -37,12 +37,29 @@ const timeline = (consents, withdrawals) => {
     ]);
 };
 
+const findNotice = (notices, uuid) => _.find(notices, (notice) => notice.uuid === uuid);
+
+// A notice that asked people to consent again keeps asking, even after a later one that does not has replaced it.
+const laterNoticeAsksAgain = (consentedNotice, notices) => _.some(notices, (notice) =>
+    !notice.voided &&
+    notice.subjectTypeUuid === consentedNotice.subjectTypeUuid &&
+    notice.versionOrder > consentedNotice.versionOrder &&
+    notice.reconsentRequired === true);
+
+// Without the consent's own notice there is no telling which notices came later, so only the live one is asked.
+const isOutdated = (consent, liveNotice, notices) => {
+    const consentedNotice = findNotice(notices, consent.publishedNoticeUuid);
+    if (!_.isNil(consentedNotice)) return laterNoticeAsksAgain(consentedNotice, notices);
+    return !_.isNil(liveNotice) && liveNotice.reconsentRequired === true && consent.publishedNoticeUuid !== liveNotice.uuid;
+};
+
 class ConsentStatus {
     static DPDP_START_DATE = DPDP_START_DATE;
     static statuses = statuses;
 
-    // Worked out each time it is shown, never stored.
-    static of({subjectType, liveNotice, consents = [], withdrawals = [], registrationDate}) {
+    // Worked out each time it is shown, never stored. notices is every published notice of the subject type, live and
+    // superseded; a caller that leaves it out gets an answer from the live notice alone, which misses a skipped re-consent.
+    static of({subjectType, liveNotice, notices = [], consents = [], withdrawals = [], registrationDate}) {
         const settings = settingsOf(subjectType);
         if (settings.consentRequired !== true) return {status: statuses.NotApplicable, current: null};
 
@@ -50,8 +67,7 @@ class ConsentStatus {
         if (latest && latest.isWithdrawal) return {status: statuses.Withdrawn, current: latest.record};
         if (latest) {
             const consent = latest.record;
-            const outdated = !_.isNil(liveNotice) && liveNotice.reconsentRequired === true && consent.publishedNoticeUuid !== liveNotice.uuid;
-            return {status: outdated ? statuses.Outdated : statuses.Given, current: consent};
+            return {status: isOutdated(consent, liveNotice, notices) ? statuses.Outdated : statuses.Given, current: consent};
         }
 
         // Compared by day: a person registered on the day consent was switched on should have given it.
@@ -72,13 +88,8 @@ class ConsentStatus {
 
     // A draft whose notice cannot be found asks for consent again.
     static draftNeedsReconsent(draftNoticeUuid, notices = []) {
-        const draftNotice = _.find(notices, (notice) => notice.uuid === draftNoticeUuid);
-        if (_.isNil(draftNotice)) return true;
-        return _.some(notices, (notice) =>
-            !notice.voided &&
-            notice.subjectTypeUuid === draftNotice.subjectTypeUuid &&
-            notice.versionOrder > draftNotice.versionOrder &&
-            notice.reconsentRequired === true);
+        const draftNotice = findNotice(notices, draftNoticeUuid);
+        return _.isNil(draftNotice) || laterNoticeAsksAgain(draftNotice, notices);
     }
 }
 

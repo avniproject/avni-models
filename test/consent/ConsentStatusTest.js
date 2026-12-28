@@ -22,8 +22,8 @@ const consent = (uuid, consentDate, savedDateTime, publishedNoticeUuid = v1.uuid
 const withdrawal = (uuid, withdrawalDate, savedDateTime, consentUuid = null, voided = false) =>
     ({uuid, withdrawalDate, savedDateTime, consentUuid, voided});
 
-const statusOf = ({st = subjectType(), liveNotice = v1, consents = [], withdrawals = [], registrationDate = day(2026, 12, 1)}) =>
-    ConsentStatus.of({subjectType: st, liveNotice, consents, withdrawals, registrationDate});
+const statusOf = ({st = subjectType(), liveNotice = v1, notices, consents = [], withdrawals = [], registrationDate = day(2026, 12, 1)}) =>
+    ConsentStatus.of({subjectType: st, liveNotice, notices, consents, withdrawals, registrationDate});
 
 describe("ConsentStatus.of", () => {
     it("is Not applicable when consent is off for the subject type", () => {
@@ -137,6 +137,43 @@ describe("ConsentStatus.of", () => {
 
     it("is Given for a consent when no notice is live", () => {
         assert.equal(statusOf({liveNotice: null, consents: [consent("c1", day(2026, 12, 1), day(2026, 12, 1, 9))]}).status, S.Given);
+    });
+});
+
+describe("ConsentStatus.of with every published notice", () => {
+    const on = (noticeUuid) => [consent("c1", day(2026, 12, 1), day(2026, 12, 1, 9), noticeUuid)];
+
+    it("stays Outdated when a notice that asks people to consent again was replaced by one that does not", () => {
+        const result = statusOf({liveNotice: v3NoReconsent, notices: [v1, v2Reconsent, v3NoReconsent], consents: on(v1.uuid)});
+        assert.equal(result.status, S.Outdated);
+        assert.equal(result.current.uuid, "c1");
+    });
+
+    it("is Given for a consent on the notice that asked for it, or on any later one", () => {
+        const notices = [v1, v2Reconsent, v3NoReconsent];
+        assert.equal(statusOf({liveNotice: v3NoReconsent, notices, consents: on(v2Reconsent.uuid)}).status, S.Given);
+        assert.equal(statusOf({liveNotice: v3NoReconsent, notices, consents: on(v3NoReconsent.uuid)}).status, S.Given);
+    });
+
+    it("is Given when no later notice asks people to consent again", () => {
+        assert.equal(statusOf({liveNotice: v3NoReconsent, notices: [v1, v2NoReconsent, v3NoReconsent], consents: on(v1.uuid)}).status, S.Given);
+    });
+
+    it("leaves out voided notices and notices of another subject type", () => {
+        const voided = {...v2Reconsent, voided: true};
+        const otherType = {...v2Reconsent, uuid: "other-v2", subjectTypeUuid: "other"};
+        assert.equal(statusOf({liveNotice: v3NoReconsent, notices: [v1, voided, otherType, v3NoReconsent], consents: on(v1.uuid)}).status, S.Given);
+    });
+
+    it("falls back to the live notice when the consent's own notice is not among the notices", () => {
+        assert.equal(statusOf({liveNotice: v2Reconsent, notices: [v2Reconsent], consents: on("unknown")}).status, S.Outdated);
+        assert.equal(statusOf({liveNotice: v2Reconsent, notices: [], consents: on(null)}).status, S.Outdated);
+        assert.equal(statusOf({liveNotice: v2NoReconsent, notices: [v2NoReconsent], consents: on("unknown")}).status, S.Given);
+    });
+
+    it("stays Withdrawn whatever the later notices ask", () => {
+        const withdrawals = [withdrawal("w1", day(2026, 12, 3), day(2026, 12, 3, 9), "c1")];
+        assert.equal(statusOf({liveNotice: v3NoReconsent, notices: [v1, v2Reconsent, v3NoReconsent], consents: on(v1.uuid), withdrawals}).status, S.Withdrawn);
     });
 });
 
