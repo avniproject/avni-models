@@ -1073,13 +1073,21 @@ class Individual extends BaseEntity {
     }
 
     _getEncounters(removeCancelledEncounters) {
+        const now = moment();
         return _.chain(this.nonVoidedEncounters())
             .filter((encounter) => (removeCancelledEncounters ? _.isNil(encounter.cancelDateTime) : true))
-            .sortBy((encounter) => moment().diff(encounter.encounterDateTime));
+            .sortBy(({cancelDateTime, encounterDateTime}) =>
+                now.diff(_.isNil(cancelDateTime) ? encounterDateTime : cancelDateTime));
     }
 
     getEncounters(removeCancelledEncounters) {
         return this._getEncounters(removeCancelledEncounters).value();
+    }
+
+    _getEncounterHistory() {
+        return _.chain(this.nonVoidedEncounters())
+            .filter((enc) => enc.encounterDateTime)
+            .orderBy("encounterDateTime", "desc");
     }
 
     scheduledEncounters() {
@@ -1118,8 +1126,7 @@ class Individual extends BaseEntity {
     }
 
     findNthLastEncounterOfType(currentEncounter, encounterTypes = [], n = 0) {
-        return _.chain(this.getEncounters(false))
-            .filter((enc) => enc.encounterDateTime)
+        return this._getEncounterHistory()
             .filter((enc) => enc.encounterDateTime < currentEncounter.encounterDateTime)
             .filter((enc) =>
                 encounterTypes.some((encounterType) => encounterType === enc.encounterType.name)
@@ -1148,16 +1155,14 @@ class Individual extends BaseEntity {
     }
 
     findLatestObservationFromPreviousEncounters(conceptNameOrUuid, currentEncounter) {
-        const encounters = _.chain(this.getEncounters(false))
-            .filter((enc) => enc.encounterDateTime)
+        const encounters = this._getEncounterHistory()
             .filter((enc) => enc.encounterDateTime < currentEncounter.encounterDateTime)
             .value();
         return this._findObservationFromAllEncounters(conceptNameOrUuid, encounters);
     }
 
     findLatestObservationFromEncounters(conceptNameOrUuid, currentEncounter) {
-        const previousEncounters = _.chain(this.getEncounters(false))
-            .filter((enc) => enc.encounterDateTime)
+        const previousEncounters = this._getEncounterHistory()
             .filter((enc) =>
                 currentEncounter ? enc.encounterDateTime < currentEncounter.encounterDateTime : true
             )

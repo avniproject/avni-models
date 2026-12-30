@@ -423,13 +423,21 @@ class ProgramEnrolment extends BaseEntity {
     }
 
     _getEncounters(removeCancelledEncounters) {
+        const now = moment();
         return _.chain(this.nonVoidedEncounters())
             .filter((encounter) => (removeCancelledEncounters ? _.isNil(encounter.cancelDateTime) : true))
-            .sortBy((encounter) => moment().diff(encounter.encounterDateTime));
+            .sortBy(({cancelDateTime, encounterDateTime}) =>
+                now.diff(_.isNil(cancelDateTime) ? encounterDateTime : cancelDateTime));
     }
 
     getEncounters(removeCancelledEncounters) {
         return this._getEncounters(removeCancelledEncounters).value();
+    }
+
+    _getEncounterHistory() {
+        return _.chain(this.nonVoidedEncounters())
+            .filter((enc) => enc.encounterDateTime)
+            .orderBy("encounterDateTime", "desc");
     }
 
     getEncountersOfType(encounterTypeName, removeCancelledEncounters) {
@@ -467,7 +475,7 @@ class ProgramEnrolment extends BaseEntity {
     }
 
     findObservationInEntireEnrolment(conceptNameOrUuid, currentEncounter, latest = false, parentConceptNameOrUuid) {
-        let encounters = _.chain(this.getEncounters())
+        let encounters = _.chain(this.nonVoidedEncounters())
             .filter((enc) => (currentEncounter ? enc.uuid !== currentEncounter.uuid : true))
             .concat(currentEncounter)
             .compact()
@@ -487,8 +495,7 @@ class ProgramEnrolment extends BaseEntity {
     }
 
     findLatestObservationFromEncounters(conceptNameOrUuid, currentEncounter, checkInEnrolment = false) {
-        const encountersFromEnrolment = _.chain(this.getEncounters())
-            .filter((enc) => enc.encounterDateTime)
+        const encountersFromEnrolment = this._getEncounterHistory()
             .filter((enc) =>
                 currentEncounter ? enc.encounterDateTime < currentEncounter.encounterDateTime : true
             )
@@ -500,16 +507,14 @@ class ProgramEnrolment extends BaseEntity {
     }
 
     findLatestObservationFromPreviousEncounters(conceptNameOrUuid, currentEncounter, parentConceptNameOrUuid) {
-        const encounters = _.chain(this.getEncounters())
-            .filter((enc) => enc.encounterDateTime)
+        const encounters = this._getEncounterHistory()
             .filter((enc) => enc.encounterDateTime < currentEncounter.encounterDateTime)
             .value();
         return this._findObservationFromEntireEnrolment(conceptNameOrUuid, encounters, false, parentConceptNameOrUuid);
     }
 
     findLatestPreviousEncounterWithValueForConcept(currentEncounter, conceptNameOrUuid, valueConceptName) {
-        const encounters = _.chain(this.getEncounters())
-            .filter((enc) => enc.encounterDateTime)
+        const encounters = this._getEncounterHistory()
             .filter((enc) => enc.encounterDateTime < currentEncounter.encounterDateTime)
             .value();
 
@@ -526,8 +531,7 @@ class ProgramEnrolment extends BaseEntity {
     }
 
     findLatestPreviousEncounterWithObservationForConcept(currentEncounter, conceptNameOrUuid, parentConceptNameOrUuid) {
-        const encounters = _.chain(this.getEncounters())
-            .filter((enc) => enc.encounterDateTime)
+        const encounters = this._getEncounterHistory()
             .filter((enc) => enc.encounterDateTime < currentEncounter.encounterDateTime)
             .value();
 
@@ -547,8 +551,7 @@ class ProgramEnrolment extends BaseEntity {
     }
 
     findNthLastEncounterOfType(currentEncounter, encounterTypes = [], n = 0) {
-        return _.chain(this.getEncounters())
-            .filter((enc) => enc.encounterDateTime)
+        return this._getEncounterHistory()
             .filter((enc) => enc.encounterDateTime < currentEncounter.encounterDateTime)
             .filter((enc) =>
                 encounterTypes.some((encounterType) => encounterType === enc.encounterType.name)
